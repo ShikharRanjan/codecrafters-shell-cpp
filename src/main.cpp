@@ -11,9 +11,22 @@ int main() {
   cout << "$ ";
   string command;
   getline(cin,command);
+
+  //Checking commands
   if(command=="exit"){
     return 0;
   }
+
+  if(command.size()>=4&&command[0]=='e'&&command[1]=='c'&&command[2]=='h'&&command[3]=='o'){
+    for(int i=5;i<command.size();i++){
+      cout<<command[i];
+    }
+    cout<<'\n';
+    continue;
+  }
+
+
+  //default case
   cout<<command<<": command not found"<<endl;
   }
 }
