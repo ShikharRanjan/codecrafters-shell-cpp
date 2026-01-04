@@ -1,5 +1,8 @@
 #include <iostream>
 #include <string>
+#include <sstream>
+#include <vector>
+#include <unistd.h>
 using namespace std;
 
 int main() {
@@ -26,22 +29,40 @@ int main() {
     s2.push_back(s1[k]);
     k++;
   }
-  if(s2=="exit"){
-    cout<<"exit is a shell builtin"<<endl;
-    continue;
-  }
-  else if (s2=="echo"){
-    cout<<"echo is a shell builtin"<<endl;
-  }
-  else if (s2=="type"){
-    cout<<"type is a shell builtin"<<endl;
-  }
-  else
-  {
-    cout<<s2<<": not found"<<endl;
-  }
-  continue;
-  }
+  if (s2 == "exit" || s2 == "echo" || s2 == "type") {
+        cout << s2 << " is a shell builtin" << endl;
+        continue;
+      }
+  const char* pathEnv = getenv("PATH");
+      if (!pathEnv) {
+        cout << s2 << ": not found" << endl;
+        continue;
+      }
+
+      string pathStr = pathEnv;
+      stringstream ss(pathStr);
+      string dir;
+      bool found = false;
+
+      while (getline(ss, dir, ':')) {
+        string fullPath = dir + "/" + s2;
+        if (access(fullPath.c_str(), X_OK) == 0) {
+          cout << s2 << " is " << fullPath << endl;
+          found = true;
+          break;
+        }
+      }
+
+      if (!found)
+        cout << s2 << ": not found" << endl;
+
+      continue;
+    }
+  
+    
+  
+
+  
 
   if(command=="exit"){
     return 0;
