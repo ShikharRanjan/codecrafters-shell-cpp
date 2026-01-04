@@ -11,7 +11,9 @@ int main() {
   cout << "$ ";
   string command;
   getline(cin,command);
-  
+  if(command=="exit"){
+    return 0;
+  }
   cout<<command<<": command not found"<<endl;
   }
 }
