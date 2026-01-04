@@ -7,9 +7,11 @@ int main() {
   cerr << unitbuf;
 
   // TODO: Uncomment the code below to pass the first stage
+  while(1){
   cout << "$ ";
   string command;
   getline(cin,command);
   
   cout<<command<<": command not found"<<endl;
+  }
 }
