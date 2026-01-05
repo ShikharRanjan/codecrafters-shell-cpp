@@ -3,81 +3,111 @@
 #include <sstream>
 #include <vector>
 #include <unistd.h>
+#include <sys/wait.h>
 using namespace std;
 
+void launch(char **args) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        // child process
+        execvp(args[0], args);
+        // only reaches here if execvp fails
+        perror(args[0]);
+        exit(1);
+    } else if (pid < 0) {
+        perror("fork");
+    } else {
+        // parent waits for child to finish
+        int status;
+        waitpid(pid, &status, 0);
+    }
+}
+
 int main() {
-  // Flush after every std::cout / std:cerr
-  cout << unitbuf;
-  cerr << unitbuf;
+    cout << unitbuf;
+    cerr << unitbuf;
 
-  // TODO: Uncomment the code below to pass the first stage
-  while(1){
-  cout << "$ ";
-  string s1;
-  getline(cin,s1);
-  string command;
-  int i=0;
-  while(i<s1.size()&&s1[i]!=' '){
-    command.push_back(s1[i]);
-    i++;
-  }
-  //Checking commands
-  if(command=="type"){
-    string s2;
-  int k=5;
-  while(k<s1.size()){
-    s2.push_back(s1[k]);
-    k++;
-  }
-  if (s2 == "exit" || s2 == "echo" || s2 == "type") {
-        cout << s2 << " is a shell builtin" << endl;
-        continue;
-      }
-  const char* pathEnv = getenv("PATH");
-      if (!pathEnv) {
-        cout << s2 << ": not found" << endl;
-        continue;
-      }
+    while (true) {
+        cout << "$ ";
+        string line;
+        if (!getline(cin, line)) break;
+        if (line.empty()) continue;
 
-      string pathStr = pathEnv;
-      stringstream ss(pathStr);
-      string dir;
-      bool found = false;
+        // Split the input line into tokens
+        istringstream iss(line);
+        vector<string> parts;
+        string word;
+        while (iss >> word)
+            parts.push_back(word);
+        if (parts.empty()) continue;
 
-      while (getline(ss, dir, ':')) {
-        string fullPath = dir + "/" + s2;
-        if (access(fullPath.c_str(), X_OK) == 0) {
-          cout << s2 << " is " << fullPath << endl;
-          found = true;
-          break;
+        string cmd = parts[0];
+
+        // --------------------------
+        // Built-in: exit
+        // --------------------------
+        if (cmd == "exit") {
+            return 0;
         }
-      }
 
-      if (!found)
-        cout << s2 << ": not found" << endl;
+        // --------------------------
+        // Built-in: echo
+        // --------------------------
+        if (cmd == "echo") {
+            for (size_t i = 1; i < parts.size(); i++) {
+                cout << parts[i];
+                if (i + 1 < parts.size()) cout << " ";
+            }
+            cout << '\n';
+            continue;
+        }
 
-      continue;
+        // --------------------------
+        // Built-in: type
+        // --------------------------
+        if (cmd == "type" && parts.size() >= 2) {
+            string target = parts[1];
+
+            // Check if it's a builtin
+            if (target == "exit" || target == "echo" || target == "type") {
+                cout << target << " is a shell builtin" << endl;
+                continue;
+            }
+
+            // Otherwise, check PATH
+            const char* pathEnv = getenv("PATH");
+            if (!pathEnv) {
+                cout << target << ": not found" << endl;
+                continue;
+            }
+
+            string pathStr = pathEnv;
+            stringstream ss(pathStr);
+            string dir;
+            bool found = false;
+
+            while (getline(ss, dir, ':')) {
+                string fullPath = dir + "/" + target;
+                if (access(fullPath.c_str(), X_OK) == 0) {
+                    cout << target << " is " << fullPath << endl;
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+                cout << target << ": not found" << endl;
+
+            continue;
+        }
+
+        // --------------------------
+        // External command
+        // --------------------------
+        vector<char*> args;
+        for (auto &p : parts)
+        args.push_back(const_cast<char*>(p.c_str()));args.push_back(nullptr);
+
+        launch(args.data());
     }
-  
-    
-  
-
-  
-
-  if(command=="exit"){
-    return 0;
-  }
-
-  if(command=="echo"){
-    for(int j=5;j<s1.size();j++){
-      cout<<s1[j];
-    }
-    cout<<'\n';
-    continue;
-  }
-
-
-  //default case
-  cout<<command<<": command not found"<<endl;
-  }
 }
