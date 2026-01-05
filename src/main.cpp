@@ -49,6 +49,32 @@ const char* pathEnv = getenv("PATH");
 
             return false;
 }
+vector<string> splitargs(string s){
+    vector<string>v;
+    string cur="";
+    bool com=false;
+
+    for(int i=0;i<s.size();i++){
+        char c=s[i];
+
+        if(c=='\''){
+            com=!com;
+        }
+        else if(c==' ' && !com){
+            if(cur!=""){
+                v.push_back(cur);
+                cur="";
+            }
+        }
+        else{
+            cur+=c;
+        }
+    }
+    if(cur!=""){
+        v.push_back(cur);
+    }
+    return v;
+}
 int main(int argc,char **argv) {
     cout << unitbuf;
     cerr << unitbuf;
@@ -60,12 +86,9 @@ int main(int argc,char **argv) {
         if (line.empty()) continue;
 
         // Split the input line into tokens
-        istringstream iss(line);
-        vector<string> parts;
-        string word;
-        while (iss >> word)
-            parts.push_back(word);
-        if (parts.empty()) continue;
+        
+        vector<string> parts=splitargs(line);
+        
 
         string cmd = parts[0];
         vector<char*> args;
