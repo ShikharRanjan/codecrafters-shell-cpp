@@ -4,8 +4,9 @@
 #include <vector>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <limits.h>
 using namespace std;
-
+ 
 void launch(char **args) {
     pid_t pid = fork();
     if (pid == 0) {
@@ -67,7 +68,9 @@ int main(int argc,char **argv) {
         if (parts.empty()) continue;
 
         string cmd = parts[0];
-
+        vector<char*> args;
+        for (auto &p : parts)
+        args.push_back(const_cast<char*>(p.c_str()));args.push_back(nullptr);
         // --------------------------
         // Built-in: exit
         // --------------------------
@@ -125,6 +128,10 @@ int main(int argc,char **argv) {
 
             continue;
         }
+        if(cmd=="cd"){
+          chdir(args[1]) ;
+          continue;
+        }
         if(cmd=="pwd"){
           char buf[1024];
             if(getcwd(buf,sizeof(buf))!=NULL){
@@ -137,10 +144,6 @@ int main(int argc,char **argv) {
         // External command
         // --------------------------
         if(!checkIfExec(cmd)){continue;};
-        vector<char*> args;
-        for (auto &p : parts)
-        args.push_back(const_cast<char*>(p.c_str()));args.push_back(nullptr);
-
         launch(args.data());
 
     }
