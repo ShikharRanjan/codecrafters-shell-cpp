@@ -129,7 +129,10 @@ int main(int argc,char **argv) {
             continue;
         }
         if(cmd=="cd"){
-          chdir(args[1]) ;
+          int tok=chdir(args[1]);
+          if (tok != 0) {
+              cout<<"cd: "<<args[1]<<": No such file or directory"<<endl;
+          }
           continue;
         }
         if(cmd=="pwd"){
