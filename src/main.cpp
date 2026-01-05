@@ -128,9 +128,10 @@ int main(int argc,char **argv) {
 
             continue;
         }
+
         if(cmd=="cd"){
-          if(args[1]=="~"){
-            chdir("/Home/User");
+          if(parts[1]=="~"){
+            chdir(getenv("HOME"));
             continue;
           }
           int tok=chdir(args[1]);
