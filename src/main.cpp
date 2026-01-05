@@ -22,8 +22,33 @@ void launch(char **args) {
         waitpid(pid, &status, 0);
     }
 }
+bool checkIfExec(string cmd){
+const char* pathEnv = getenv("PATH");
+            if (!pathEnv) {
+                cout << cmd << ": not found" << endl;
+                return false;
+            }
 
-int main() {
+            string pathStr = pathEnv;
+            stringstream ss(pathStr);
+            string dir;
+            bool found = false;
+
+            while (getline(ss, dir, ':')) {
+                string fullPath = dir + "/" + cmd;
+                if (access(fullPath.c_str(), X_OK) == 0) {
+                    return true;
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+                cout << cmd << ": not found" << endl;
+
+            return false;
+}
+int main(int argc,char **argv) {
     cout << unitbuf;
     cerr << unitbuf;
 
@@ -96,7 +121,7 @@ int main() {
             }
 
             if (!found)
-                cout << target << ": not found" << endl;
+                cout << target << ": not found" << endl;;
 
             continue;
         }
@@ -104,10 +129,12 @@ int main() {
         // --------------------------
         // External command
         // --------------------------
+        if(!checkIfExec(cmd)){continue;};
         vector<char*> args;
         for (auto &p : parts)
         args.push_back(const_cast<char*>(p.c_str()));args.push_back(nullptr);
 
         launch(args.data());
+
     }
 }
