@@ -52,29 +52,43 @@ const char* pathEnv = getenv("PATH");
 vector<string> splitargs(string s){
     vector<string>v;
     string cur="";
-    bool com=false;
+    bool flag1=false,flag2=false;
 
     for(int i=0;i<s.size();i++){
         char c=s[i];
 
-        if(c=='\''){
-            com=!com;
+        if(c=='"'&&!flag1){
+            flag2=!flag2;
         }
-        else if(c==' ' && !com){
-            if(cur!=""){
-                v.push_back(cur);
-                cur="";
-            }
+        else if(c=='\'' && !flag2)
+        {
+          flag1=!flag1;
         }
-        else{
-            cur+=c;
+        else if((c==' ' )&& !flag1 && !flag2)
+        {
+          if(!cur.empty())
+          {
+            v.push_back(cur);
+            cur.clear();
+          }
         }
-    }
-    if(cur!=""){
-        v.push_back(cur);
-    }
-    return v;
+       
+        else
+        {
+          cur.push_back(c);
+        }
+      }
+        if(!cur.empty())
+        {
+          v.push_back(cur);
+        }
+    
+    
+
+return v;
 }
+
+
 int main(int argc,char **argv) {
     cout << unitbuf;
     cerr << unitbuf;
