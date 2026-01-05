@@ -97,7 +97,7 @@ int main(int argc,char **argv) {
             string target = parts[1];
 
             // Check if it's a builtin
-            if (target == "exit" || target == "echo" || target == "type"||target=="pwd") {
+            if (target == "exit" || target == "echo" || target == "type"||target=="pwd"||target=="cd") {
                 cout << target << " is a shell builtin" << endl;
                 continue;
             }
@@ -129,6 +129,10 @@ int main(int argc,char **argv) {
             continue;
         }
         if(cmd=="cd"){
+          if(args[1]=="~"){
+            chdir("/Home/User");
+            continue;
+          }
           int tok=chdir(args[1]);
           if (tok != 0) {
               cout<<"cd: "<<args[1]<<": No such file or directory"<<endl;
