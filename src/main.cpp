@@ -87,14 +87,20 @@ vector<string> splitargs(string s)
             continue;
         }
 
-        if (c == '"' && !flag1)
-        {
-            // toggle only if not escaped
-            if (i == 0 || s[i - 1] != '\\')
-                flag2 = !flag2;
-            else
-                cur.push_back(c);
-        }
+        if(c == '"' && !flag1) {
+    int backslashCount = 0;
+    int j = i - 1;
+    while (j >= 0 && s[j] == '\\') {
+        backslashCount++;
+        j--;
+    }
+    // toggle quote only if even number of backslashes before it
+    if (backslashCount % 2 == 0)
+        flag2 = !flag2;
+    else
+        cur.push_back(c);
+    continue;
+}
 
         else if (c == '\'' && !flag2)
         {
