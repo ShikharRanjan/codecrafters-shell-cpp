@@ -57,9 +57,10 @@ vector<string> splitargs(string s){
     for(int i=0;i<s.size();i++){
       
         char c=s[i];
-        if(flag2&&!flag1){
+        if(flag2){
             if(c=='\\'){
-                if(s[i+1]=='"'||s[i+1]=='\\'||s[i+1]=='$'||s[i+1]=='\''){
+                if(s[i+1]=='\\')
+                {
                     cur+=s[i+1];
                     i++;continue;
                 }
