@@ -59,69 +59,65 @@ bool checkIfExec(string cmd)
 
     return false;
 }
-vector<string> splitargs(string s)
-{
+vector<string> splitargs(string s) {
     vector<string> v;
     string cur = "";
-    bool flag1 = false, flag2 = false;
 
-    for (int i = 0; i < s.size(); i++)
-    {
+    bool f1 = false; // single quotes
+    bool f2 = false; // double quotes
 
+    for (int i = 0; i < s.size(); i++) {
         char c = s[i];
-        if (flag2 && c == '\\' && i + 1 < s.size())
-        {
-            if (s[i + 1] == '"' || s[i + 1] == '\\')
-            {
+
+        // BACKSLASH HANDLING
+        if (c == '\\') {
+            // Inside double quotes: only \" and \\ are special
+            if (f2 && i + 1 < s.size()) {
+                char next = s[i + 1];
+                if (next == '"' || next == '\\') {
+                    cur.push_back(next);
+                    i++;
+                } else {
+                    cur.push_back('\\');
+                    cur.push_back(next);
+                    i++;
+                }
+                continue;
+            }
+
+            // Outside quotes: escape next character
+            if (!f1 && !f2 && i + 1 < s.size()) {
                 cur.push_back(s[i + 1]);
                 i++;
                 continue;
             }
         }
 
-        if (c == '\\' && !flag1)
-        {
-
-            cur += s[i + 1];
-            i++;
+        // DOUBLE QUOTES
+        if (c == '"' && !f1) {
+            f2 = !f2;
             continue;
         }
 
-        if(c == '"' && !flag1) {
-    int backslashCount = 0;
-    int j = i - 1;
-    while (j >= 0 && s[j] == '\\') {
-        backslashCount++;
-        j--;
-    }
-    // toggle quote only if even number of backslashes before it
-    if (backslashCount % 2 == 0)
-        flag2 = !flag2;
-    else
-        cur.push_back(c);
-    continue;
-}
-
-        else if (c == '\'' && !flag2)
-        {
-            flag1 = !flag1;
+        // SINGLE QUOTES
+        if (c == '\'' && !f2) {
+            f1 = !f1;
+            continue;
         }
-        else if ((c == ' ') && !flag1 && !flag2)
-        {
-            if (!cur.empty())
-            {
+
+        // SPACE SPLITTING
+        if (c == ' ' && !f1 && !f2) {
+            if (!cur.empty()) {
                 v.push_back(cur);
                 cur.clear();
             }
+            continue;
         }
 
-        else
-        {
-            cur.push_back(c);
-        }
+        cur.push_back(c);
     }
-    if (!cur.empty())
-    {
+
+    if (!cur.empty()) {
         v.push_back(cur);
     }
 
