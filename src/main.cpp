@@ -203,7 +203,7 @@ int main()
                 continue;
             }
             saved_stderr = dup(STDERR_FILENO);
-            dup2(fd, STDERR_FILENO);
+            dup2(fderr, STDERR_FILENO);
         }
 
         // --- Builtins ---
