@@ -161,9 +161,12 @@ int main()
         bool redirect = false;
         bool redirecterr = false;
         bool stdout_append = false;
+        bool berr_append = false;
         string outfile = "";
         string errfile = "";
         string outfileAP = "";
+        string err_append="";
+
         for (int i = 0; i < (int)parts.size(); i++)
         {
             if (parts[i] == ">" || parts[i] == "1>")
@@ -171,6 +174,14 @@ int main()
                 redirect = true;
                 if (i + 1 < (int)parts.size())
                     outfile = parts[i + 1];
+                parts.erase(parts.begin() + i, parts.begin() + i + 2);
+                break;
+            }
+            if (parts[i] == "2>>" || parts[i] == ">>")
+            {
+                berr_append = true;
+                if (i + 1 < (int)parts.size())
+                    err_append = parts[i + 1];
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
                 break;
             }
@@ -202,7 +213,8 @@ int main()
         int saved_stdout = -1, saved_stderr = -1;
 
         int fd = -1, fderr = -1;
-        int saved_stdout_append = -1;
+
+        int saved_stdout_append = -1;int saved_stderr_append=-1;
         int fd_append = -1;
 
         if (redirect)
@@ -244,6 +256,17 @@ int main()
             saved_stdout_append = dup(STDOUT_FILENO);
             dup2(fd_append, STDOUT_FILENO);
         }
+        if (berr_append)
+        {
+            fd = open(err_append.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+            if (fd < 0)
+            {
+                perror("open");
+                continue;
+            }
+            saved_stderr_append = dup(STDERR_FILENO);
+            dup2(fd, STDERR_FILENO);
+        }
 
         // --- Builtins ---
         if (cmd == "exit")
@@ -265,6 +288,12 @@ int main()
                 dup2(saved_stdout_append, STDOUT_FILENO);
                 close(fd_append);
                 close(saved_stdout_append);
+            }
+            if (berr_append)
+            {
+                dup2(saved_stderr_append, STDERR_FILENO);
+                close(fd);
+                close(saved_stderr_append);
             }
             return 0;
         }
@@ -355,6 +384,12 @@ int main()
             dup2(saved_stdout_append, STDOUT_FILENO);
             close(fd_append);
             close(saved_stdout_append);
+        }
+        if (berr_append)
+        {
+            dup2(saved_stderr_append, STDERR_FILENO);
+            close(fd);
+            close(saved_stderr_append);
         }
     }
 }
