@@ -152,12 +152,20 @@ int main()
         // --- Redirection Detection ---
         bool redirect = false;
         string outfile = "";
-
+        bool redirecterr=false;
         for (int i = 0; i < parts.size(); i++)
         {
             if (parts[i] == ">" || parts[i] == "1>")
             {
                 redirect = true;
+                if (i + 1 < parts.size())
+                    outfile = parts[i + 1];
+                parts.erase(parts.begin() + i, parts.begin() + i + 2);
+                break;
+            }
+            if (parts[i] == "2>" )
+            {
+                redirecterr= true;
                 if (i + 1 < parts.size())
                     outfile = parts[i + 1];
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
@@ -172,7 +180,9 @@ int main()
 
         // --- Setup for Redirection in Parent (for builtins) ---
         int saved_stdout = -1;
+        int saved_stderr=-1;
         int fd = -1;
+        int fderr =-1;
         if (redirect)
         {
             fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -184,6 +194,17 @@ int main()
             saved_stdout = dup(STDOUT_FILENO);
             dup2(fd, STDOUT_FILENO);
         }
+        if (redirecterr)
+        {
+            fderr = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fderr < 0)
+            {
+                perror("open");
+                continue;
+            }
+            saved_stderr = dup(STDERR_FILENO);
+            dup2(fd, STDERR_FILENO);
+        }
 
         // --- Builtins ---
         if (cmd == "exit")
@@ -193,6 +214,12 @@ int main()
                 dup2(saved_stdout, STDOUT_FILENO);
                 close(fd);
                 close(saved_stdout);
+            }
+            if (redirecterr)
+            {
+                dup2(saved_stderr, STDERR_FILENO);
+                close(fderr);
+                close(saved_stderr);
             }
             return 0;
         }
@@ -271,6 +298,12 @@ int main()
             dup2(saved_stdout, STDOUT_FILENO);
             close(fd);
             close(saved_stdout);
+        }
+        if (redirecterr)
+        {
+            dup2(saved_stderr, STDERR_FILENO);
+            close(fderr);
+            close(saved_stderr);
         }
     }
 }
