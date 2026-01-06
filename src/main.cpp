@@ -114,7 +114,6 @@ int main()
 {
     cout << unitbuf;
     cerr << unitbuf;
-
     while (true)
     {
         cout << "$ ";
@@ -128,15 +127,24 @@ int main()
         // --- Redirection Detection (handle '>' / '1>' and '2>') ---
         bool redirect = false;
         bool redirecterr = false;
+        bool stdout_append = false;
         string outfile = "";
         string errfile = "";
-
+        string outfileAP="";
         for (int i = 0; i < (int)parts.size(); i++)
         {
             if (parts[i] == ">" || parts[i] == "1>")
             {
                 redirect = true;
                 if (i + 1 < (int)parts.size()) outfile = parts[i + 1];
+                parts.erase(parts.begin() + i, parts.begin() + i + 2);
+                break;
+            }
+
+            if(parts[i]==">>"||parts[i]=="1>>")
+            {   
+                stdout_append=true;
+                if (i + 1 < (int)parts.size()) outfileAP = parts[i + 1];
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
                 break;
             }
@@ -155,6 +163,7 @@ int main()
 
         // --- Setup for Redirection in Parent (builtins) ---
         int saved_stdout = -1, saved_stderr = -1;
+        int saved_stdout_append=-1;
         int fd = -1, fderr = -1;
 
         if (redirect)
@@ -171,12 +180,20 @@ int main()
             saved_stderr = dup(STDERR_FILENO);
             dup2(fderr, STDERR_FILENO);
         }
+        if (stdout_append)
+        {
+            fd = open(outfileAP.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+            if (fd < 0) { perror("open"); continue; }
+             saved_stdout_append= dup(STDOUT_FILENO);
+            dup2(fd, STDOUT_FILENO);
+        }
 
         // --- Builtins ---
         if (cmd == "exit")
         {
             if (redirect) { dup2(saved_stdout, STDOUT_FILENO); close(fd); close(saved_stdout); }
             if (redirecterr) { dup2(saved_stderr, STDERR_FILENO); close(fderr); close(saved_stderr); }
+            if (stdout_append) { dup2(saved_stdout_append, STDOUT_FILENO); close(fd); close(saved_stdout_append); }
             return 0;
         }
 
@@ -254,6 +271,11 @@ int main()
             dup2(saved_stderr, STDERR_FILENO);
             close(fderr);
             close(saved_stderr);
+        }
+        if (stdout_append){
+            dup2(saved_stdout_append, STDOUT_FILENO);
+            close(fd);
+            close(saved_stdout_append);
         }
     }
 }
