@@ -127,7 +127,6 @@ int main() {
                 i++;
                 stdappend_file=parts[i];
             }
-            
             else {
                 clean.push_back(parts[i]);
             }
