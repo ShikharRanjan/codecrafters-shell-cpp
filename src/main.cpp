@@ -151,11 +151,11 @@ int main()
 
         // --- Redirection Detection ---
         bool redirect = false;
-        string outfile = "";
+        string outfile = "";string errfile="";
         bool redirecterr=false;
         for (int i = 0; i < parts.size(); i++)
         {
-            if (parts[i] == ">" || parts[i] == "1>")
+            if ( parts[i] == "1>")
             {
                 redirect = true;
                 if (i + 1 < parts.size())
@@ -167,7 +167,7 @@ int main()
             {
                 redirecterr= true;
                 if (i + 1 < parts.size())
-                    outfile = parts[i + 1];
+                    errfile = parts[i + 1];
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
                 break;
             }
@@ -196,7 +196,7 @@ int main()
         }
         if (redirecterr)
         {
-            fderr = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            fderr = open(errfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (fderr < 0)
             {
                 perror("open");
