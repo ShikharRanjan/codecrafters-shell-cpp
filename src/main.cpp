@@ -13,6 +13,7 @@ void launch(char **args, string outfile = "", string errfile = "")
     pid_t pid = fork();
     if (pid == 0)
     {
+        // CHILD
         if (!outfile.empty())
         {
             int fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -42,7 +43,6 @@ void launch(char **args, string outfile = "", string errfile = "")
         waitpid(pid, &status, 0);
     }
 }
-
 
 bool checkIfExec(string cmd)
 {
@@ -74,28 +74,19 @@ vector<string> splitargs(string s)
     string cur = "";
     bool f1 = false, f2 = false;
 
-    for (int i = 0; i < s.size(); i++)
+    for (int i = 0; i < (int)s.size(); i++)
     {
         char c = s[i];
         if (c == '\\')
         {
-            if (f2 && i + 1 < s.size())
+            if (f2 && i + 1 < (int)s.size())
             {
                 char next = s[i + 1];
-                if (next == '"' || next == '\\')
-                {
-                    cur.push_back(next);
-                    i++;
-                }
-                else
-                {
-                    cur.push_back('\\');
-                    cur.push_back(next);
-                    i++;
-                }
+                if (next == '"' || next == '\\') { cur.push_back(next); i++; }
+                else { cur.push_back('\\'); cur.push_back(next); i++; }
                 continue;
             }
-            if (!f1 && !f2 && i + 1 < s.size())
+            if (!f1 && !f2 && i + 1 < (int)s.size())
             {
                 cur.push_back(s[i + 1]);
                 i++;
@@ -103,34 +94,19 @@ vector<string> splitargs(string s)
             }
         }
 
-        if (c == '"' && !f1)
-        {
-            f2 = !f2;
-            continue;
-        }
-
-        if (c == '\'' && !f2)
-        {
-            f1 = !f1;
-            continue;
-        }
+        if (c == '"' && !f1) { f2 = !f2; continue; }
+        if (c == '\'' && !f2) { f1 = !f1; continue; }
 
         if (c == ' ' && !f1 && !f2)
         {
-            if (!cur.empty())
-            {
-                v.push_back(cur);
-                cur.clear();
-            }
+            if (!cur.empty()) { v.push_back(cur); cur.clear(); }
             continue;
         }
 
         cur.push_back(c);
     }
 
-    if (!cur.empty())
-        v.push_back(cur);
-
+    if (!cur.empty()) v.push_back(cur);
     return v;
 }
 
@@ -143,68 +119,55 @@ int main()
     {
         cout << "$ ";
         string line;
-        if (!getline(cin, line))
-            break;
-        if (line.empty())
-            continue;
+        if (!getline(cin, line)) break;
+        if (line.empty()) continue;
 
         vector<string> parts = splitargs(line);
-        if (parts.empty())
-            continue;
+        if (parts.empty()) continue;
 
-        // --- Redirection Detection ---
+        // --- Redirection Detection (handle '>' / '1>' and '2>') ---
         bool redirect = false;
-        string outfile = "";string errfile="";
-        bool redirecterr=false;
-        for (int i = 0; i < parts.size(); i++)
+        bool redirecterr = false;
+        string outfile = "";
+        string errfile = "";
+
+        for (int i = 0; i < (int)parts.size(); i++)
         {
-            if ( parts[i] == "1>")
+            if (parts[i] == ">" || parts[i] == "1>")
             {
                 redirect = true;
-                if (i + 1 < parts.size())
-                    outfile = parts[i + 1];
+                if (i + 1 < (int)parts.size()) outfile = parts[i + 1];
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
                 break;
             }
-            if (parts[i] == "2>" )
+            if (parts[i] == "2>")
             {
-                redirecterr= true;
-                if (i + 1 < parts.size())
-                    errfile = parts[i + 1];
+                redirecterr = true;
+                if (i + 1 < (int)parts.size()) errfile = parts[i + 1];
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
                 break;
             }
         }
 
-        if (parts.empty())
-            continue;
+        if (parts.empty()) continue;
 
         string cmd = parts[0];
 
-        // --- Setup for Redirection in Parent (for builtins) ---
-        int saved_stdout = -1;
-        int saved_stderr=-1;
-        int fd = -1;
-        int fderr =-1;
+        // --- Setup for Redirection in Parent (builtins) ---
+        int saved_stdout = -1, saved_stderr = -1;
+        int fd = -1, fderr = -1;
+
         if (redirect)
         {
             fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (fd < 0)
-            {
-                perror("open");
-                continue;
-            }
+            if (fd < 0) { perror("open"); continue; }
             saved_stdout = dup(STDOUT_FILENO);
             dup2(fd, STDOUT_FILENO);
         }
         if (redirecterr)
         {
             fderr = open(errfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (fderr < 0)
-            {
-                perror("open");
-                continue;
-            }
+            if (fderr < 0) { perror("open"); if (redirect) { dup2(saved_stdout, STDOUT_FILENO); close(fd); close(saved_stdout); } continue; }
             saved_stderr = dup(STDERR_FILENO);
             dup2(fderr, STDERR_FILENO);
         }
@@ -212,18 +175,8 @@ int main()
         // --- Builtins ---
         if (cmd == "exit")
         {
-            if (redirect)
-            {
-                dup2(saved_stdout, STDOUT_FILENO);
-                close(fd);
-                close(saved_stdout);
-            }
-            if (redirecterr)
-            {
-                dup2(saved_stderr, STDERR_FILENO);
-                close(fderr);
-                close(saved_stderr);
-            }
+            if (redirect) { dup2(saved_stdout, STDOUT_FILENO); close(fd); close(saved_stdout); }
+            if (redirecterr) { dup2(saved_stderr, STDERR_FILENO); close(fderr); close(saved_stderr); }
             return 0;
         }
 
@@ -232,8 +185,7 @@ int main()
             for (size_t i = 1; i < parts.size(); i++)
             {
                 cout << parts[i];
-                if (i + 1 < parts.size())
-                    cout << " ";
+                if (i + 1 < parts.size()) cout << " ";
             }
             cout << '\n';
             goto end_builtin;
@@ -261,41 +213,36 @@ int main()
                         break;
                     }
                 }
-                if (!found)
-                    cout << target << ": not found" << endl;
+                if (!found) cout << target << ": not found" << endl;
             }
             goto end_builtin;
         }
 
         if (cmd == "cd")
         {
-            if (parts.size() == 1 || parts[1] == "~")
-                chdir(getenv("HOME"));
-            else if (chdir(parts[1].c_str()) != 0)
-                cout << "cd: " << parts[1] << ": No such file or directory" << endl;
+            if (parts.size() == 1 || parts[1] == "~") chdir(getenv("HOME"));
+            else if (chdir(parts[1].c_str()) != 0) cout << "cd: " << parts[1] << ": No such file or directory" << endl;
             goto end_builtin;
         }
 
         if (cmd == "pwd")
         {
             char buf[1024];
-            if (getcwd(buf, sizeof(buf)) != NULL)
-                cout << buf << "\n";
+            if (getcwd(buf, sizeof(buf)) != NULL) cout << buf << "\n";
             goto end_builtin;
         }
 
-        // --- External command ---
+        // --- External command: pass both outfile and errfile ---
         if (checkIfExec(cmd))
         {
             vector<char *> args;
-            for (auto &p : parts)
-                args.push_back(const_cast<char *>(p.c_str()));
+            for (auto &p : parts) args.push_back(const_cast<char *>(p.c_str()));
             args.push_back(nullptr);
-            launch(args.data(), outfile);
+            launch(args.data(), outfile, errfile);   // <-- pass errfile also
         }
 
     end_builtin:
-        // --- Restore stdout if redirected ---
+        // --- Restore stdout/stderr if redirected ---
         if (redirect)
         {
             dup2(saved_stdout, STDOUT_FILENO);
