@@ -64,6 +64,8 @@ vector<string> splitargs(string s){
                     cur+=s[i+1];
                     i++;continue;
                 }
+                cur+=s[i];
+                continue;
             }
         }
         if(c=='\\'&&!flag2&&!flag1){
