@@ -8,22 +8,24 @@
 #include <fcntl.h>
 using namespace std;
 
-void launch(char **args, string outfile = "")
+void launch(char **args, string outfile = "", string errfile = "")
 {
     pid_t pid = fork();
     if (pid == 0)
     {
-        // --- CHILD PROCESS ---
         if (!outfile.empty())
         {
             int fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            if (fd < 0)
-            {
-                perror("open");
-                exit(1);
-            }
+            if (fd < 0) { perror("open"); exit(1); }
             dup2(fd, STDOUT_FILENO);
             close(fd);
+        }
+        if (!errfile.empty())
+        {
+            int fd2 = open(errfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd2 < 0) { perror("open"); exit(1); }
+            dup2(fd2, STDERR_FILENO);
+            close(fd2);
         }
 
         execvp(args[0], args);
@@ -40,6 +42,7 @@ void launch(char **args, string outfile = "")
         waitpid(pid, &status, 0);
     }
 }
+
 
 bool checkIfExec(string cmd)
 {
