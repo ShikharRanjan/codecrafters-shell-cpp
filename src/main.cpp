@@ -5,7 +5,7 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include <limits.h>
-#include <fcntl.h> // for open()
+#include <fcntl.h>
 using namespace std;
 
 void launch(char **args, string outfile = "")
@@ -36,7 +36,6 @@ void launch(char **args, string outfile = "")
     }
     else
     {
-        // --- PARENT PROCESS ---
         int status;
         waitpid(pid, &status, 0);
     }
@@ -54,8 +53,6 @@ bool checkIfExec(string cmd)
     string pathStr = pathEnv;
     stringstream ss(pathStr);
     string dir;
-    bool found = false;
-
     while (getline(ss, dir, ':'))
     {
         string fullPath = dir + "/" + cmd;
@@ -64,7 +61,6 @@ bool checkIfExec(string cmd)
             return true;
         }
     }
-
     cout << cmd << ": not found" << endl;
     return false;
 }
@@ -73,15 +69,11 @@ vector<string> splitargs(string s)
 {
     vector<string> v;
     string cur = "";
-
-    bool f1 = false; // single quotes
-    bool f2 = false; // double quotes
+    bool f1 = false, f2 = false;
 
     for (int i = 0; i < s.size(); i++)
     {
         char c = s[i];
-
-        // BACKSLASH HANDLING
         if (c == '\\')
         {
             if (f2 && i + 1 < s.size())
@@ -100,7 +92,6 @@ vector<string> splitargs(string s)
                 }
                 continue;
             }
-
             if (!f1 && !f2 && i + 1 < s.size())
             {
                 cur.push_back(s[i + 1]);
@@ -135,14 +126,12 @@ vector<string> splitargs(string s)
     }
 
     if (!cur.empty())
-    {
         v.push_back(cur);
-    }
 
     return v;
 }
 
-int main(int argc, char **argv)
+int main()
 {
     cout << unitbuf;
     cerr << unitbuf;
@@ -157,11 +146,10 @@ int main(int argc, char **argv)
             continue;
 
         vector<string> parts = splitargs(line);
-
         if (parts.empty())
             continue;
 
-        // --- Redirection Handling ---
+        // --- Redirection Detection ---
         bool redirect = false;
         string outfile = "";
 
@@ -172,8 +160,6 @@ int main(int argc, char **argv)
                 redirect = true;
                 if (i + 1 < parts.size())
                     outfile = parts[i + 1];
-
-                // remove '>' and filename
                 parts.erase(parts.begin() + i, parts.begin() + i + 2);
                 break;
             }
@@ -184,9 +170,32 @@ int main(int argc, char **argv)
 
         string cmd = parts[0];
 
+        // --- Setup for Redirection in Parent (for builtins) ---
+        int saved_stdout = -1;
+        int fd = -1;
+        if (redirect)
+        {
+            fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd < 0)
+            {
+                perror("open");
+                continue;
+            }
+            saved_stdout = dup(STDOUT_FILENO);
+            dup2(fd, STDOUT_FILENO);
+        }
+
         // --- Builtins ---
         if (cmd == "exit")
+        {
+            if (redirect)
+            {
+                dup2(saved_stdout, STDOUT_FILENO);
+                close(fd);
+                close(saved_stdout);
+            }
             return 0;
+        }
 
         if (cmd == "echo")
         {
@@ -197,57 +206,44 @@ int main(int argc, char **argv)
                     cout << " ";
             }
             cout << '\n';
-            continue;
+            goto end_builtin;
         }
 
         if (cmd == "type" && parts.size() >= 2)
         {
             string target = parts[1];
             if (target == "exit" || target == "echo" || target == "type" || target == "pwd" || target == "cd")
-            {
                 cout << target << " is a shell builtin" << endl;
-                continue;
-            }
-
-            const char *pathEnv = getenv("PATH");
-            if (!pathEnv)
+            else
             {
-                cout << target << ": not found" << endl;
-                continue;
-            }
-
-            string pathStr = pathEnv;
-            stringstream ss(pathStr);
-            string dir;
-            bool found = false;
-
-            while (getline(ss, dir, ':'))
-            {
-                string fullPath = dir + "/" + target;
-                if (access(fullPath.c_str(), X_OK) == 0)
+                const char *pathEnv = getenv("PATH");
+                string pathStr = pathEnv ? pathEnv : "";
+                stringstream ss(pathStr);
+                string dir;
+                bool found = false;
+                while (getline(ss, dir, ':'))
                 {
-                    cout << target << " is " << fullPath << endl;
-                    found = true;
-                    break;
+                    string fullPath = dir + "/" + target;
+                    if (access(fullPath.c_str(), X_OK) == 0)
+                    {
+                        cout << target << " is " << fullPath << endl;
+                        found = true;
+                        break;
+                    }
                 }
+                if (!found)
+                    cout << target << ": not found" << endl;
             }
-
-            if (!found)
-                cout << target << ": not found" << endl;
-
-            continue;
+            goto end_builtin;
         }
 
         if (cmd == "cd")
         {
             if (parts.size() == 1 || parts[1] == "~")
-            {
                 chdir(getenv("HOME"));
-                continue;
-            }
-            if (chdir(parts[1].c_str()) != 0)
+            else if (chdir(parts[1].c_str()) != 0)
                 cout << "cd: " << parts[1] << ": No such file or directory" << endl;
-            continue;
+            goto end_builtin;
         }
 
         if (cmd == "pwd")
@@ -255,18 +251,26 @@ int main(int argc, char **argv)
             char buf[1024];
             if (getcwd(buf, sizeof(buf)) != NULL)
                 cout << buf << "\n";
-            continue;
+            goto end_builtin;
         }
 
         // --- External command ---
-        if (!checkIfExec(cmd))
-            continue;
+        if (checkIfExec(cmd))
+        {
+            vector<char *> args;
+            for (auto &p : parts)
+                args.push_back(const_cast<char *>(p.c_str()));
+            args.push_back(nullptr);
+            launch(args.data(), outfile);
+        }
 
-        vector<char *> args;
-        for (auto &p : parts)
-            args.push_back(const_cast<char *>(p.c_str()));
-        args.push_back(nullptr);
-
-        launch(args.data(), outfile);
+    end_builtin:
+        // --- Restore stdout if redirected ---
+        if (redirect)
+        {
+            dup2(saved_stdout, STDOUT_FILENO);
+            close(fd);
+            close(saved_stdout);
+        }
     }
 }
