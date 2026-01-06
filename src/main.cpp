@@ -6,79 +6,126 @@
 #include <sys/wait.h>
 #include <limits.h>
 #include <fcntl.h>
-
 using namespace std;
 
-/* ---------- launch external program ---------- */
-void launch(char **args)
+void launch(char **args, string outfile = "", string errfile = "")
 {
     pid_t pid = fork();
+    if (pid == 0)
+    {
+        // CHILD
+        if (!outfile.empty())
+        {
+            int fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd < 0)
+            {
+                perror("open");
+                exit(1);
+            }
+            dup2(fd, STDOUT_FILENO);
+            close(fd);
+        }
+        if (!errfile.empty())
+        {
+            int fd2 = open(errfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd2 < 0)
+            {
+                perror("open");
+                exit(1);
+            }
+            dup2(fd2, STDERR_FILENO);
+            close(fd2);
+        }
 
-    if (pid == 0) {
         execvp(args[0], args);
         perror(args[0]);
         exit(1);
-    } 
-    else if (pid < 0) {
+    }
+    else if (pid < 0)
+    {
         perror("fork");
-    } 
-    else {
+    }
+    else
+    {
         int status;
         waitpid(pid, &status, 0);
     }
 }
 
-/* ---------- find executable in PATH ---------- */
-bool findExecutable(const string& cmd, string& resultPath)
+bool checkIfExec(string cmd)
 {
-    const char* pathEnv = getenv("PATH");
-    if (!pathEnv) return false;
+    const char *pathEnv = getenv("PATH");
+    if (!pathEnv)
+    {
+        cout << cmd << ": not found" << endl;
+        return false;
+    }
 
     string pathStr = pathEnv;
     stringstream ss(pathStr);
     string dir;
-
-    while (getline(ss, dir, ':')) {
+    while (getline(ss, dir, ':'))
+    {
         string fullPath = dir + "/" + cmd;
-        if (access(fullPath.c_str(), X_OK) == 0) {
-            resultPath = fullPath;
+        if (access(fullPath.c_str(), X_OK) == 0)
+        {
             return true;
         }
     }
+    cout << cmd << ": not found" << endl;
     return false;
 }
 
-/* ---------- split arguments with quotes & escapes ---------- */
-vector<string> splitargs(string s) {
+vector<string> splitargs(string s)
+{
     vector<string> v;
-    string cur;
-    bool single = false, dbl = false;
+    string cur = "";
+    bool f1 = false, f2 = false;
 
-    for (int i = 0; i < s.size(); i++) {
+    for (int i = 0; i < (int)s.size(); i++)
+    {
         char c = s[i];
-
-        if (c == '\\') {
-            if (dbl && i + 1 < s.size()) {
-                char n = s[++i];
-                if (n == '"' || n == '\\')
-                    cur.push_back(n);
-                else {
+        if (c == '\\')
+        {
+            if (f2 && i + 1 < (int)s.size())
+            {
+                char next = s[i + 1];
+                if (next == '"' || next == '\\')
+                {
+                    cur.push_back(next);
+                    i++;
+                }
+                else
+                {
                     cur.push_back('\\');
-                    cur.push_back(n);
+                    cur.push_back(next);
+                    i++;
                 }
                 continue;
             }
-            if (!single && !dbl && i + 1 < s.size()) {
-                cur.push_back(s[++i]);
+            if (!f1 && !f2 && i + 1 < (int)s.size())
+            {
+                cur.push_back(s[i + 1]);
+                i++;
                 continue;
             }
         }
 
-        if (c == '"' && !single) { dbl = !dbl; continue; }
-        if (c == '\'' && !dbl)   { single = !single; continue; }
+        if (c == '"' && !f1)
+        {
+            f2 = !f2;
+            continue;
+        }
+        if (c == '\'' && !f2)
+        {
+            f1 = !f1;
+            continue;
+        }
 
-        if (c == ' ' && !single && !dbl) {
-            if (!cur.empty()) {
+        if (c == ' ' && !f1 && !f2)
+        {
+            if (!cur.empty())
+            {
                 v.push_back(cur);
                 cur.clear();
             }
@@ -88,135 +135,226 @@ vector<string> splitargs(string s) {
         cur.push_back(c);
     }
 
-    if (!cur.empty()) v.push_back(cur);
+    if (!cur.empty())
+        v.push_back(cur);
     return v;
 }
 
-/* ---------- main shell loop ---------- */
-int main() {
+int main()
+{
     cout << unitbuf;
     cerr << unitbuf;
-
-    while (true) {
+    while (true)
+    {
         cout << "$ ";
-
         string line;
-        if (!getline(cin, line)) break;
-        if (line.empty()) continue;
+        if (!getline(cin, line))
+            break;
+        if (line.empty())
+            continue;
 
         vector<string> parts = splitargs(line);
+        if (parts.empty())
+            continue;
+
+        // --- Redirection Detection (handle '>' / '1>' and '2>') ---
+        bool redirect = false;
+        bool redirecterr = false;
+        bool stdout_append = false;
+        string outfile = "";
+        string errfile = "";
+        string outfileAP = "";
+        for (int i = 0; i < (int)parts.size(); i++)
+        {
+            if (parts[i] == ">" || parts[i] == "1>")
+            {
+                redirect = true;
+                if (i + 1 < (int)parts.size())
+                    outfile = parts[i + 1];
+                parts.erase(parts.begin() + i, parts.begin() + i + 2);
+                break;
+            }
+
+            if (parts[i] == ">>" || parts[i] == "1>>")
+            {
+                stdout_append = true;
+                if (i + 1 < (int)parts.size())
+                    outfileAP = parts[i + 1];
+                parts.erase(parts.begin() + i, parts.begin() + i + 2);
+                break;
+            }
+            if (parts[i] == "2>")
+            {
+                redirecterr = true;
+                if (i + 1 < (int)parts.size())
+                    errfile = parts[i + 1];
+                parts.erase(parts.begin() + i, parts.begin() + i + 2);
+                break;
+            }
+        }
+
+        if (parts.empty())
+            continue;
+
         string cmd = parts[0];
 
-        if (cmd == "exit") return 0;
+        // --- Setup for Redirection in Parent (builtins) ---
+        int saved_stdout = -1, saved_stderr = -1;
 
-        /* ---------- handle redirection ---------- */
-        string out_file = "", err_file = "",stdappend_file="";
-        vector<string> clean;
+        int fd = -1, fderr = -1;
+        int saved_stdout_append = -1;
+        int fd_append = -1;
 
-        for (int i = 0; i < parts.size(); i++) {
-            if ((parts[i] == ">" || parts[i] == "1>") && i + 1 < parts.size()) {
-                i++;
-                out_file = parts[i];
-            }
-            else if (parts[i] == "2>" && i + 1 < parts.size()) {
-                i++;
-                err_file = parts[i];
-            }
-            else if((parts[i]==">>" ||parts[i]=="1>>") && i+1<parts.size())
+        if (redirect)
+        {
+            fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fd < 0)
             {
-                i++;
-                stdappend_file=parts[i];
+                perror("open");
+                continue;
             }
-            else {
-                clean.push_back(parts[i]);
+            saved_stdout = dup(STDOUT_FILENO);
+            dup2(fd, STDOUT_FILENO);
+        }
+        if (redirecterr)
+        {
+            fderr = open(errfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (fderr < 0)
+            {
+                perror("open");
+                if (redirect)
+                {
+                    dup2(saved_stdout, STDOUT_FILENO);
+                    close(fd);
+                    close(saved_stdout);
+                }
+                continue;
             }
+            saved_stderr = dup(STDERR_FILENO);
+            dup2(fderr, STDERR_FILENO);
+        }
+        if (stdout_append)
+        {
+            fd_append = open(outfileAP.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+            if (fd_append < 0)
+            {
+                perror("open");
+                continue;
+            }
+            saved_stdout_append = dup(STDOUT_FILENO);
+            dup2(fd_append, STDOUT_FILENO);
         }
 
-        parts = clean;
-
-        vector<char*> args;
-        for (auto &p : parts)
-            args.push_back(const_cast<char*>(p.c_str()));
-        args.push_back(nullptr);
-
-        int saved_out = -1, saved_err = -1,saved_outappend=-1;
-
-        if (!out_file.empty()) {
-            int fd = open(out_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            saved_out = dup(STDOUT_FILENO);
-            dup2(fd, STDOUT_FILENO);
-            close(fd);
+        // --- Builtins ---
+        if (cmd == "exit")
+        {
+            if (redirect)
+            {
+                dup2(saved_stdout, STDOUT_FILENO);
+                close(fd);
+                close(saved_stdout);
+            }
+            if (redirecterr)
+            {
+                dup2(saved_stderr, STDERR_FILENO);
+                close(fderr);
+                close(saved_stderr);
+            }
+            if (stdout_append)
+            {
+                dup2(saved_stdout_append, STDOUT_FILENO);
+                close(fd_append);
+                close(saved_stdout_append);
+            }
+            return 0;
         }
 
-        if (!err_file.empty()) {
-            int fd = open(err_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-            saved_err = dup(STDERR_FILENO);
-            dup2(fd, STDERR_FILENO);
-            close(fd);
-        }
-        if (!stdappend_file.empty()) {
-            int fd = open(stdappend_file.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
-            saved_outappend = dup(STDOUT_FILENO);
-            dup2(fd, STDOUT_FILENO);
-            close(fd);
-        }
-
-        /* ---------- builtins ---------- */
-        if (cmd == "echo") {
-            for (int i = 1; i < parts.size(); i++) {
+        if (cmd == "echo")
+        {
+            for (size_t i = 1; i < parts.size(); i++)
+            {
                 cout << parts[i];
-                if (i + 1 < parts.size()) cout << " ";
+                if (i + 1 < parts.size())
+                    cout << " ";
             }
-            cout << "\n";
+            cout << '\n';
+            goto end_builtin;
         }
-        else if (cmd == "pwd") {
-            char buf[PATH_MAX];
-            if (getcwd(buf, sizeof(buf)))
-                cout << buf << "\n";
-        }
-        else if (cmd == "cd") {
-            if (parts.size() > 1) {
-                if (parts[1] == "~")
-                    chdir(getenv("HOME"));
-                else if (chdir(parts[1].c_str()) != 0)
-                    cerr << "cd: " << parts[1] << ": No such file or directory\n";
-            }
-        }
-        else if (cmd == "type" && parts.size() >= 2) {
-            string t = parts[1];
 
-            if (t == "exit" || t == "echo" || t == "type" ||
-                t == "pwd"  || t == "cd") {
-                cout << t << " is a shell builtin\n";
-            }
-            else {
-                string path;
-                if (findExecutable(t, path))
-                    cout << t << " is " << path << "\n";
-                else
-                    cout << t << ": not found\n";
-            }
-        }
-        else {
-            string path;
-            if (findExecutable(cmd, path))
-                launch(args.data());
+        if (cmd == "type" && parts.size() >= 2)
+        {
+            string target = parts[1];
+            if (target == "exit" || target == "echo" || target == "type" || target == "pwd" || target == "cd")
+                cout << target << " is a shell builtin" << endl;
             else
-                cerr << cmd << ": not found\n";
+            {
+                const char *pathEnv = getenv("PATH");
+                string pathStr = pathEnv ? pathEnv : "";
+                stringstream ss(pathStr);
+                string dir;
+                bool found = false;
+                while (getline(ss, dir, ':'))
+                {
+                    string fullPath = dir + "/" + target;
+                    if (access(fullPath.c_str(), X_OK) == 0)
+                    {
+                        cout << target << " is " << fullPath << endl;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                    cout << target << ": not found" << endl;
+            }
+            goto end_builtin;
         }
 
-        /* ---------- restore fds ---------- */
-        if (saved_out != -1) {
-            dup2(saved_out, STDOUT_FILENO);
-            close(saved_out);
+        if (cmd == "cd")
+        {
+            if (parts.size() == 1 || parts[1] == "~")
+                chdir(getenv("HOME"));
+            else if (chdir(parts[1].c_str()) != 0)
+                cout << "cd: " << parts[1] << ": No such file or directory" << endl;
+            goto end_builtin;
         }
-        if (saved_err != -1) {
-            dup2(saved_err, STDERR_FILENO);
-            close(saved_err);
+
+        if (cmd == "pwd")
+        {
+            char buf[1024];
+            if (getcwd(buf, sizeof(buf)) != NULL)
+                cout << buf << "\n";
+            goto end_builtin;
         }
-        if (saved_outappend != -1) {
-            dup2(saved_outappend, STDOUT_FILENO);
-            close(saved_outappend);
+
+        // --- External command: pass both outfile and errfile ---
+        if (checkIfExec(cmd))
+        {
+            vector<char *> args;
+            for (auto &p : parts)
+                args.push_back(const_cast<char *>(p.c_str()));
+            args.push_back(nullptr);
+            launch(args.data(), outfile, errfile); // <-- pass errfile also
+        }
+
+    end_builtin:
+        // --- Restore stdout/stderr if redirected ---
+        if (redirect)
+        {
+            dup2(saved_stdout, STDOUT_FILENO);
+            close(fd);
+            close(saved_stdout);
+        }
+        if (redirecterr)
+        {
+            dup2(saved_stderr, STDERR_FILENO);
+            close(fderr);
+            close(saved_stderr);
+        }
+        if (stdout_append)
+        {
+            dup2(saved_stdout_append, STDOUT_FILENO);
+            close(fd_append);
+            close(saved_stdout_append);
         }
     }
 }
