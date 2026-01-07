@@ -6,7 +6,29 @@
 #include <sys/wait.h>
 #include <limits.h>
 #include <fcntl.h>
+#include <readline/readline.h>
+#include <readline/history.h>
 using namespace std;
+
+int complete(int count, int key) {
+    (void)count;
+    (void)key;
+
+    // current input text
+    string line(rl_line_buffer);
+
+    // simple logic: if user typed "ech", complete it to "echo "
+    if (line == "ech") {
+        rl_insert_text("o ");  // appends "o " to current buffer
+        rl_forced_update_display();  // refresh the line visually
+    }
+    if (line == "exi") {
+        rl_insert_text("t ");  // appends "o " to current buffer
+        rl_forced_update_display();  // refresh the line visually
+    }
+
+    return 0;
+}
 
 void launch(char **args, string outfile = "", bool out_append = false, string errfile = "", bool err_append = false)
 {
@@ -160,14 +182,16 @@ int main()
 {
     cout << unitbuf;
     cerr << unitbuf;
+    rl_bind_key('\t', cmplt);
+
     while (true)
     {
-        cout << "$ ";
-        string line;
-        if (!getline(cin, line))
+        
+
+        char * input=readline("$");
+        if (!input)
             break;
-        if (line.empty())
-            continue;
+        string line(input);
 
         vector<string> parts = splitargs(line);
         if (parts.empty())
