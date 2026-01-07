@@ -16,6 +16,7 @@ using namespace std;
 
 // --- Readline tab completion same as second code ---
 int handle_tab(int count, int key){
+    cout<<"boom"<<endl;
     string current_text = rl_line_buffer;
     if(current_text == "ech"){
         rl_insert_text("o ");
