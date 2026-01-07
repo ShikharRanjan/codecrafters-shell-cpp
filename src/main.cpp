@@ -22,7 +22,10 @@ int handle_tab(int count, int key){
         rl_insert_text("t ");
         rl_redisplay();
     }
-    
+    else
+    {
+        cout<<'\x07';
+    }
     return 0;
 }
 void launch(char **args, string outfile = "", bool out_append = false, string errfile = "", bool err_append = false)
