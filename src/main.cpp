@@ -10,7 +10,7 @@
 #include <readline/history.h>
 using namespace std;
 
-int complete(int count, int key) {
+int cmplt(int count, int key) {
     (void)count;
     (void)key;
 
@@ -180,9 +180,9 @@ vector<string> splitargs(string s)
 
 int main()
 {
-    cout << unitbuf;
-    cerr << unitbuf;
-    rl_bind_key('\t', cmplt);
+    cout << std::unitbuf;
+  cerr << std::unitbuf;
+    rl_bind_key('\t',cmplt);
 
     while (true)
     {
