@@ -16,7 +16,6 @@ using namespace std;
 
 // --- Readline tab completion same as second code ---
 int handle_tab(int count, int key){
-    cout<<"boom"<<endl;
     string current_text = rl_line_buffer;
     if(current_text == "ech"){
         rl_insert_text("o ");
@@ -26,7 +25,9 @@ int handle_tab(int count, int key){
         rl_insert_text("t ");
         rl_redisplay();
     }
-    
+    else {
+        rl_ding(); 
+    }
     return 0;
 }
 
@@ -189,22 +190,10 @@ int main()
         dup2(saved_stdout,STDOUT_FILENO);
         dup2(saved_stderr,STDERR_FILENO);
 
-        
-#ifdef HAVE_READLINE
-    // --- readline path ---
-    char* input = readline(prompt.c_str());
-    if (!input) break;
-    string line = input;
-    free(input);
-#else
-    // --- fallback for environments without readline ---
-    // Use write() to guarantee exact "$ " prompt for tests
-    ssize_t wrote = write(STDOUT_FILENO, prompt.c_str(), (ssize_t)prompt.size());
-    (void)wrote;           // ignore return
-    fflush(stdout);        // ensure prompt is flushed
-    string line;
-    if (!std::getline(cin, line)) break; // EOF -> exit
-#endif
+        char* input=readline(prompt.c_str());
+        if(!input) break;
+        string line{input};
+        free(input);
 
         vector<string> parts=splitargs(line);
         if(parts.empty()) continue;
