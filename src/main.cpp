@@ -371,8 +371,10 @@ int main()
                 }
                 else x=sz-stoi(parts[1])+1;
             }
-            char *histfile=getenv("HISTFILE");
-            ifstream file(histfile);
+            char *histenv=getenv("HISTFILE");
+            string Histfile = histenv;
+
+            ifstream file(Histfile);
                     if(file.is_open()){
                         string line;
                         while (getline(file, line)) {
