@@ -303,8 +303,9 @@ int main()
         //pipe
         auto it=find(parts.begin(),parts.end(),"|");
         if(it!=parts.end()){
-            vector<string> left(parts.begin(), prev(it));
-            vector<string> right(it , parts.end());
+            vector<string> left(parts.begin(), (it));
+            vector<string> right(next(it) , parts.end());
+            for (auto i:left)cout<<i<<" ";cout<<'\n';for(auto i:right)cout<<i<<" ";
             int pfds[2];
             if(pipe(pfds)==-1){
                 perror("pipe");
@@ -319,6 +320,8 @@ int main()
             vector<char *> args2;
             for (auto &p : right) args2.push_back(const_cast<char *>(p.c_str()));
             args2.push_back(nullptr);
+
+
 
             pid_t pid1=fork(); 
                 if(pid1==0){
