@@ -325,6 +325,7 @@ int main()
             if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
             continue;
         }
+        int previdx=-1;
         if(cmd=="history"){
             int sz=Lines.size();
             int x=1;
@@ -353,10 +354,11 @@ int main()
                     continue;
                 }
                 else if(parts[1]=="-a"){
+                    previdx=Lines.size();
                     string fl=parts[2];
                     ofstream file(fl,ios::app);
                     if(file){
-                        for(int i=x;i<=sz;i++){
+                        for(int i=previdx+1;i<=sz;i++){
                             file<<Lines[i-1]<<'\n';
                         }
                     }
