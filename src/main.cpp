@@ -103,7 +103,21 @@ static char **my_completion(const char *text, int start, int end) {
     return rl_completion_matches(text, completion_generator);
 }
 
-
+void exec(char **args)
+{
+    pid_t pid = fork();
+    if (pid == 0)
+    {
+        execvp(args[0], args);
+        perror(args[0]);
+        exit(1);
+    }
+    else if (pid < 0) { perror("fork"); }
+    else {
+        int status;
+        waitpid(pid, &status, 0);
+    }
+}
 void launch(char **args, string outfile = "", bool out_append = false, string errfile = "", bool err_append = false)
 {
     pid_t pid = fork();
@@ -286,6 +300,42 @@ int main()
             else { parent_saved_stderr = dup(STDERR_FILENO); dup2(fd_err, STDERR_FILENO); close(fd_err); }
         }
 
+        //pipe
+        auto it=find(parts.begin(),parts.end(),"|");
+        if(it!=parts.end()){
+            vector<string> left(parts.begin(), prev(it));
+            vector<string> right(it , parts.end());
+            int pfds[2];
+            if(pipe(pfds)==-1){
+                perror("pipe");
+                exit(1);
+            }
+            //pfds[0]->reading end->left
+            //pfds[1]->writing end->right
+            vector<char *> args1;
+            for (auto &p : left) args1.push_back(const_cast<char *>(p.c_str()));
+            args1.push_back(nullptr);
+
+            vector<char *> args2;
+            for (auto &p : right) args2.push_back(const_cast<char *>(p.c_str()));
+            args2.push_back(nullptr);
+            
+            pid_t pid1=fork(); 
+                if(pid1==0){
+                    dup2(STDOUT_FILENO,pfds[1]);
+                    execvp(args1[0],args1.data());
+                }
+            pid_t pid2=fork();
+                if(pid2==0){
+                    dup2(STDIN_FILENO,pfds[0]);
+                    execvp(args2[0],args2.data());
+                }
+        int status;
+        waitpid(pid1, &status, 0);
+        int status0;
+        waitpid(pid2, &status0,0);
+        continue;
+        }
         // Builtins
         if (cmd == "exit") {
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
