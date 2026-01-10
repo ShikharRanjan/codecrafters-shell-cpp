@@ -332,8 +332,8 @@ int main()
             if(parts.size()>1){
                 if(parts[1]=="-r"){
                     string fl=parts[2];
-                    if(is_executable_file(fl)){
-                        ifstream file(fl);
+                    ifstream file(fl);
+                    if(file.is_open()){
                         string line;
                         while (getline(file, line)) {
                             Lines.push_back(line);
