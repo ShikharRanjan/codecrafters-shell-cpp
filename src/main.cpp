@@ -101,7 +101,7 @@ static char **my_completion(const char *text, int start, int end) {
     return rl_completion_matches(text, completion_generator);
 }
 
-// --------------------------- Shell utilities (your earlier code) ---------------------------
+
 void launch(char **args, string outfile = "", bool out_append = false, string errfile = "", bool err_append = false)
 {
     pid_t pid = fork();
@@ -285,7 +285,7 @@ int main()
 
         if (cmd == "type" && parts.size() >= 2) {
             string target = parts[1];
-            if (target == "exit" || target == "echo" || target == "type" || target == "pwd" || target == "cd")
+            if (target == "exit" || target == "echo" || target == "type" || target == "pwd" || target == "cd"||target=="history")
                 cout << target << " is a shell builtin" << endl;
             else {
                 const char *pathEnv = getenv("PATH");
