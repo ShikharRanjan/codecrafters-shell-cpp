@@ -324,7 +324,12 @@ int main()
             continue;
         }
         if(cmd=="history"){
-            for(int i=1;i<=Lines.size();i++){
+            int sz=Lines.size();
+            int x=1;
+            if(parts.size()>1){
+                 x=sz-stoi(parts[1])+1;
+            }
+            for(int i=x;i<=sz;i++){
                 cout<<"    "<<i<<"  "<<Lines[i-1]<<'\n';
             }
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
