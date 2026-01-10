@@ -204,7 +204,7 @@ int main()
     string prompt="$ ";
     int saved_stdout = dup(STDOUT_FILENO);
     int saved_stderr = dup(STDERR_FILENO);
-
+    int flag=0;
     while (true)
     {
         dup2(saved_stdout, STDOUT_FILENO);
@@ -325,7 +325,7 @@ int main()
             if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
             continue;
         }
-        int flag=0;
+        
         int previdx=-1;
         if(cmd=="history"){
             int sz=Lines.size();
