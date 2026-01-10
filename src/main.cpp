@@ -233,9 +233,6 @@ int main()
         string line{input};
         free(input);
         Lines.push_back(line);
-        
-            
-                
         if (line.size() > 0) add_history(line.c_str());
 
         vector<string> parts = splitargs(line);
@@ -424,12 +421,17 @@ int main()
         if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
         if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
     }
-    ofstream file(Histfile);
-                    if(file.is_open()){
-                        for(auto s:Lines)
-                        file<<s<<'\n';
-                        file.close();
-                    }
+    char * histenv2=getenv("HISTFILE");
+    string histfile2=histenv2?histenv2:"";
+    if(!histfile2.empty()){
+        ofstream file(histfile2);
+        if(file.is_open()){
+            for(int i=0;i<Lines.size();i++){
+                file<<Lines[i]<<'\n';
+            }   
+        }
+        file.close();
+    }
 
     return 0;
 }
