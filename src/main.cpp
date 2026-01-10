@@ -342,6 +342,16 @@ int main()
                     }
                     continue;
                 }
+                else if(parts[1]=="-w"){
+                    string fl=parts[2];
+                    ofstream file(fl);
+                    if(file){
+                        for(int i=x;i<=sz;i++){
+                            file<<Lines[i-1]<<'\n';
+                        }
+                    }
+                    continue;
+                }
                 else x=sz-stoi(parts[1])+1;
             }
             for(int i=x;i<=sz;i++){
