@@ -204,7 +204,7 @@ int main()
     string prompt="$ ";
     int saved_stdout = dup(STDOUT_FILENO);
     int saved_stderr = dup(STDERR_FILENO);
-    int flag=0;
+    int flag=0;int num=0;
     while (true)
     {
         dup2(saved_stdout, STDOUT_FILENO);
@@ -355,10 +355,11 @@ int main()
                     continue;
                 }
                 else if(parts[1]=="-a"){
+                    
                     if(flag==1)
-                    previdx=Lines.size();
+                    previdx=num;
                     else previdx=0;
-                    flag=1;
+                    flag=1;num=Lines.size();
                     string fl=parts[2];
                     ofstream file(fl,ios::app);
                     if(file){
