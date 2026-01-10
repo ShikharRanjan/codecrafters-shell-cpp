@@ -290,7 +290,7 @@ int main()
         if (cmd == "exit") {
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
             if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
-            return 0;
+           break;
         }
 
         if (cmd == "echo") {
