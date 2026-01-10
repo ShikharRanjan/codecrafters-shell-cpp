@@ -319,19 +319,20 @@ int main()
             vector<char *> args2;
             for (auto &p : right) args2.push_back(const_cast<char *>(p.c_str()));
             args2.push_back(nullptr);
-            
+
             pid_t pid1=fork(); 
                 if(pid1==0){
                     dup2(STDOUT_FILENO,pfds[1]);
                     execvp(args1[0],args1.data());
                 }
+                int status;
+        waitpid(pid1, &status, 0);
             pid_t pid2=fork();
                 if(pid2==0){
                     dup2(STDIN_FILENO,pfds[0]);
                     execvp(args2[0],args2.data());
                 }
-        int status;
-        waitpid(pid1, &status, 0);
+        
         int status0;
         waitpid(pid2, &status0,0);
         continue;
