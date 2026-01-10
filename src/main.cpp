@@ -190,6 +190,7 @@ vector<string> splitargs(string s)
 }
 
 // --------------------------- main loop ---------------------------
+vector<string >Lines;
 int main()
 {
     cout << std::unitbuf;
@@ -211,7 +212,7 @@ int main()
         if (!input) break;
         string line{input};
         free(input);
-
+        Lines.push_back(line);
         if (line.size() > 0) add_history(line.c_str());
 
         vector<string> parts = splitargs(line);
@@ -314,10 +315,18 @@ int main()
             if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
             continue;
         }
-
+// fix tab for history
         if (cmd == "pwd") {
             char buf[1024];
             if (getcwd(buf, sizeof(buf)) != NULL) cout << buf << "\n";
+            if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
+            if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
+            continue;
+        }
+        if(cmd=="history"){
+            for(int i=1;i<=Lines.size();i++){
+                cout<<"    "<<i<<"  "<<Lines[i-1]<<'\n';
+            }
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
             if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
             continue;
