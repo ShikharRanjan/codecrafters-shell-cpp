@@ -371,6 +371,15 @@ int main()
                 }
                 else x=sz-stoi(parts[1])+1;
             }
+            char *histfile=getenv("HISTFILE");
+            ifstream file(histfile);
+                    if(file.is_open()){
+                        string line;
+                        while (getline(file, line)) {
+                            Lines.push_back(line);
+                        }
+                        file.close();
+                    }
             for(int i=x;i<=sz;i++){
                 cout<<"    "<<i<<"  "<<Lines[i-1]<<'\n';
             }
