@@ -205,6 +205,21 @@ int main()
     int saved_stdout = dup(STDOUT_FILENO);
     int saved_stderr = dup(STDERR_FILENO);
     int flag=0;int num=0;
+
+
+
+
+    char *histenv=getenv("HISTFILE");
+            string Histfile = histenv;
+
+            ifstream file(Histfile);
+                    if(file.is_open()){
+                        string line;
+                        while (getline(file, line)) {
+                            Lines.push_back(line);
+                        }
+                        file.close();
+                    }
     while (true)
     {
         dup2(saved_stdout, STDOUT_FILENO);
@@ -371,20 +386,10 @@ int main()
                 }
                 else x=sz-stoi(parts[1])+1;
             }
-            char *histenv=getenv("HISTFILE");
-            string Histfile = histenv;
-
-            ifstream file(Histfile);
-                    if(file.is_open()){
-                        string line;
-                        while (getline(file, line)) {
-                            Lines.push_back(line);
-                        }
-                        file.close();
-                    }
             for(int i=x;i<=sz;i++){
                 cout<<"    "<<i<<"  "<<Lines[i-1]<<'\n';
             }
+            
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
             if (parent_saved_stderr >= 0) { dup2(parent_saved_stderr, STDERR_FILENO); close(parent_saved_stderr); }
             continue;
