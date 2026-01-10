@@ -233,6 +233,13 @@ int main()
         string line{input};
         free(input);
         Lines.push_back(line);
+        
+            ofstream file(Histfile);
+                    if(file.is_open()){
+                        file<<line<<'\n';
+                        file.close();
+                    }
+                
         if (line.size() > 0) add_history(line.c_str());
 
         vector<string> parts = splitargs(line);
