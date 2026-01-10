@@ -325,17 +325,23 @@ int main()
 
             pid_t pid1=fork(); 
                 if(pid1==0){
-                    dup2(STDOUT_FILENO,pfds[1]);
+                    close(pfds[0]);
+                    dup2(pfds[1],STDOUT_FILENO);
+                    close(pfds[1]);
                     execvp(args1[0],args1.data());
                 }
-                int status;
-        waitpid(pid1, &status, 0);
+                
             pid_t pid2=fork();
                 if(pid2==0){
-                    dup2(STDIN_FILENO,pfds[0]);
+                    close(pfds[1]);
+                    dup2(pfds[0],STDIN_FILENO);
+                    close(pfds[0]);
                     execvp(args2[0],args2.data());
                 }
-        
+        close(pfds[0]);
+        close(pfds[1]);
+        int status;
+        waitpid(pid1, &status, 0);
         int status0;
         waitpid(pid2, &status0,0);
         continue;
