@@ -305,7 +305,7 @@ int main()
         if(it!=parts.end()){
             vector<string> left(parts.begin(), (it));
             vector<string> right(next(it) , parts.end());
-            for (auto i:left)cout<<i<<" ";cout<<'\n';for(auto i:right)cout<<i<<" ";
+
             int pfds[2];
             if(pipe(pfds)==-1){
                 perror("pipe");
