@@ -15,6 +15,8 @@
 #include <dirent.h>
 #include <set>
 #include <algorithm>
+#include <fstream>
+#include <string>
 
 using namespace std;
 
@@ -326,8 +328,21 @@ int main()
         if(cmd=="history"){
             int sz=Lines.size();
             int x=1;
+            
             if(parts.size()>1){
-                 x=sz-stoi(parts[1])+1;
+                if(parts[1]=="-r"){
+                    string fl=parts[2];
+                    if(is_executable_file(fl)){
+                        ifstream file(fl);
+                        string line;
+                        while (getline(file, line)) {
+                            Lines.push_back(line);
+                        }
+                        file.close();
+                    }
+                    continue;
+                }
+                else x=sz-stoi(parts[1])+1;
             }
             for(int i=x;i<=sz;i++){
                 cout<<"    "<<i<<"  "<<Lines[i-1]<<'\n';
