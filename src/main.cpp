@@ -421,15 +421,10 @@ int main()
 
         close(pfds[0]);
         close(pfds[1]);
-        if(pid2>0){
-        int status;
-        waitpid(pid1, &status, 0);
-        }
-        if(pid1>0){
-        int status0;
-        waitpid(pid2, &status0,0);
+        int status1, status2;
+        waitpid(pid1, &status1, 0);
+        waitpid(pid2, &status2, 0);
         continue;
-        }
         }
         // Builtins
         if (cmd == "exit") {
