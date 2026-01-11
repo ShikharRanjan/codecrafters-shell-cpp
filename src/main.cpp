@@ -390,39 +390,35 @@ int main()
             args2.push_back(nullptr);
 
             pid_t pid1=-1;
-            if(find(built_ins.begin(),built_ins.end(),args1[0])==built_ins.end()){
-             pid1=fork(); 
+            
+            pid1=fork(); 
                 if(pid1==0){
                     close(pfds[0]);
                     dup2(pfds[1],STDOUT_FILENO);
                     close(pfds[1]);
+                    if (find(built_ins.begin(), built_ins.end(), args1[0]) != built_ins.end()) {
+                        builtin_cmd(args1, args1[0]);
+                        exit(0);
+                    }
+                    else
                     execvp(args1[0],args1.data());
                 }
-            }
-            else
-            {
-                close(pfds[0]);
-                dup2(pfds[1],STDOUT_FILENO);
-                close(pfds[1]);
-                builtin_cmd(args1,args1[0]);
-            }
+            
+            
             pid_t pid2=-1;
-            if(find(built_ins.begin(),built_ins.end(),args2[0])==built_ins.end()){
-                 pid2=fork();
-                if(pid2==0){
-                    close(pfds[1]);
-                    dup2(pfds[0],STDIN_FILENO);
-                    close(pfds[0]);
-                    execvp(args2[0],args2.data());
-                }
-            }
-            else
-            {
+            
+            pid2=fork();
+            if(pid2==0){
                 close(pfds[1]);
                 dup2(pfds[0],STDIN_FILENO);
                 close(pfds[0]);
-                builtin_cmd(args2,args2[0]);
+                if (find(built_ins.begin(), built_ins.end(), args2[0]) != built_ins.end()) {
+                    builtin_cmd(args2, args2[0]);
+                    exit(0);
+                } 
+                else execvp(args2[0],args2.data());
             }
+
         close(pfds[0]);
         close(pfds[1]);
         if(pid2>0){
