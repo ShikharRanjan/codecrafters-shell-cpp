@@ -368,70 +368,93 @@ int main()
             else { parent_saved_stderr = dup(STDERR_FILENO); dup2(fd_err, STDERR_FILENO); close(fd_err); }
         }
 
-        //pipe
-        // --- Replace the whole pipe-handling block with this ---
+//PIPE
 auto it = find(parts.begin(), parts.end(), "|");
 if (it != parts.end()) {
-    vector<string> left(parts.begin(), it);
-    vector<string> right(next(it), parts.end());
+    // split into commands around '|'
+    vector<vector<string>> cmds;
+    vector<string> curr;
+    for (auto &tok : parts) {
+        if (tok == "|") {
+            if (!curr.empty()) { cmds.push_back(curr); curr.clear(); }
+        } else curr.push_back(tok);
+    }
+    if (!curr.empty()) cmds.push_back(curr);
 
-    int pfds[2];
-    if (pipe(pfds) == -1) { perror("pipe"); exit(1); }
+    int n = (int)cmds.size();
+    if (n == 0) { continue; }
 
-    // build argv arrays (with terminating nullptr)
-    vector<char*> args1;
-    for (auto &p : left) args1.push_back(const_cast<char*>(p.c_str()));
-    args1.push_back(nullptr);
-
-    vector<char*> args2;
-    for (auto &p : right) args2.push_back(const_cast<char*>(p.c_str()));
-    args2.push_back(nullptr);
-
-    pid_t pid1 = fork();
-    if (pid1 == 0) {
-        // child 1: left -> write end
-        close(pfds[0]);
-        if (dup2(pfds[1], STDOUT_FILENO) < 0) { perror("dup2"); exit(1); }
-        close(pfds[1]);
-
-        string cmd1 = args1[0] ? string(args1[0]) : "";
-        if (!cmd1.empty() && find(built_ins.begin(), built_ins.end(), cmd1) != built_ins.end()) {
-            // call builtin with argv *without* the trailing nullptr
-            vector<char*> args_no_null(args1.begin(), args1.end() - 1);
-            builtin_cmd(args_no_null, args_no_null[0]);
-            exit(0);
+    // helper to check builtin in a way that works whether built_ins is vector<const char*> or vector<string>
+    auto is_builtin = [&](const string &s)->bool {
+        for (auto &b : built_ins) {
+            if (string(b) == s) return true;
         }
+        return false;
+    };
 
-        execvp(args1[0], args1.data());
-        perror(args1[0]); // if execvp fails
-        exit(1);
+    // create pipes: for n commands we need n-1 pipes -> 2*(n-1) fds
+    vector<int> pipesfds;
+    pipesfds.resize(2 * max(0, n - 1));
+    for (int i = 0; i < n - 1; ++i) {
+        if (pipe(&pipesfds[2 * i]) == -1) { perror("pipe"); exit(1); }
     }
 
-    pid_t pid2 = fork();
-    if (pid2 == 0) {
-        // child 2: right -> read end
-        close(pfds[1]);
-        if (dup2(pfds[0], STDIN_FILENO) < 0) { perror("dup2"); exit(1); }
-        close(pfds[0]);
+    // fork each command
+    vector<pid_t> pids;
+    pids.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        // build argv (char* array with terminating nullptr)
+        vector<char*> argv;
+        for (auto &tok : cmds[i]) argv.push_back(const_cast<char*>(tok.c_str()));
+        argv.push_back(nullptr);
 
-        string cmd2 = args2[0] ? string(args2[0]) : "";
-        if (!cmd2.empty() && find(built_ins.begin(), built_ins.end(), cmd2) != built_ins.end()) {
-            vector<char*> args_no_null(args2.begin(), args2.end() - 1);
-            builtin_cmd(args_no_null, args_no_null[0]);
-            exit(0);
+        pid_t pid = fork();
+        if (pid == 0) {
+            // Child: wire up stdin/stdout according to position in pipeline
+            // stdin: if not first, dup previous pipe read end
+            if (i > 0) {
+                int read_fd = pipesfds[2 * (i - 1)];
+                if (dup2(read_fd, STDIN_FILENO) < 0) { perror("dup2 stdin"); exit(1); }
+            }
+            // stdout: if not last, dup next pipe write end
+            if (i < n - 1) {
+                int write_fd = pipesfds[2 * i + 1];
+                if (dup2(write_fd, STDOUT_FILENO) < 0) { perror("dup2 stdout"); exit(1); }
+            }
+            // close all pipe fds in child
+            for (int fd : pipesfds) close(fd);
+            // empty or invalid command guard
+            if (!argv[0]) exit(0);
+            string cmdstr = string(argv[0]);
+            if (is_builtin(cmdstr)) {
+                // call builtin with argv *without* trailing nullptr
+                vector<char*> argv_no_null(argv.begin(), argv.end() - 1);
+                builtin_cmd(argv_no_null, argv_no_null[0]);
+                exit(0);
+            }
+            execvp(argv[0], argv.data());
+            perror(argv[0]); // if execvp fails
+            exit(1);
         }
-
-        execvp(args2[0], args2.data());
-        perror(args2[0]);
-        exit(1);
+        else if (pid < 0) {
+            perror("fork");
+            // close pipes and wait for already-forked children
+            for (int fd : pipesfds) close(fd);
+            for (pid_t p : pids) waitpid(p, nullptr, 0);
+            exit(1);
+        }
+        // parent stores pid
+        pids.push_back(pid);
     }
 
-    // parent: close pipe fds and wait
-    close(pfds[0]);
-    close(pfds[1]);
-    int status1, status2;
-    waitpid(pid1, &status1, 0);
-    waitpid(pid2, &status2, 0);
+    // parent: close all pipe fds
+    for (int fd : pipesfds) close(fd);
+    // wait for all children
+    for (pid_t p : pids) {
+        int st;
+        waitpid(p, &st, 0);
+    }
+
     continue;
 }
 
