@@ -204,9 +204,77 @@ vector<string> splitargs(string s)
     if (!cur.empty()) v.push_back(cur);
     return v;
 }
+void builtin_cmd(vector<char *> p,char * c){
+    string cmd=string (c);
+    vector<string> parts(p.begin(), p.end());
+    if (cmd == "exit") {
+           return;
+        }
 
+        if (cmd == "echo") {
+            for (size_t i = 1; i < parts.size(); i++) {
+                cout << parts[i];
+                if (i + 1 < parts.size()) cout << " ";
+            }
+            cout << '\n';
+            
+            return;
+        }
+
+        if (cmd == "type" && parts.size() >= 2) {
+            string target = parts[1];
+            if (target == "exit" || target == "echo" || target == "type" || target == "pwd" || target == "cd"||target=="history")
+                cout << target << " is a shell builtin" << endl;
+            else {
+                const char *pathEnv = getenv("PATH");
+                string pathStr = pathEnv ? pathEnv : "";
+                stringstream ss(pathStr);
+                string dir;
+                bool found = false;
+                while (getline(ss, dir, ':')) {
+                    string fullPath = dir + "/" + target;
+                    if (access(fullPath.c_str(), X_OK) == 0) {
+                        cout << target << " is " << fullPath << endl;
+                        found = true; break;
+                    }
+                }
+                if (!found) cout << target << ": not found" << endl;
+            }
+            return;
+        }
+
+        if (cmd == "cd") {
+            
+            if (parts.size() == 1 || parts[1] == "~") chdir(getenv("HOME"));
+            else if (chdir(parts[1].c_str()) != 0) cout << "cd: " << parts[1] << ": No such file or directory" << endl;
+            return;
+        }
+
+        if (cmd == "pwd") {
+            char buf[1024];
+            if (getcwd(buf, sizeof(buf)) != NULL) cout << buf << "\n";
+            return;
+        }
+        
+        int previdx=-1;
+        if(cmd=="history"){
+            int sz=Lines.size();
+            int x=1;
+            
+            if(parts.size()>1){
+                
+                x=sz-stoi(parts[1])+1;
+            }
+            for(int i=x;i<=sz;i++){
+                cout<<"    "<<i<<"  "<<Lines[i-1]<<'\n';
+            }
+
+            return;
+        }
+}
 // --------------------------- main loop ---------------------------
 vector<string >Lines;
+vector <const char *>built_ins={"echo","exit","type","cd","pwd","history"};
 int main()
 {
     cout << std::unitbuf;
@@ -321,30 +389,51 @@ int main()
             for (auto &p : right) args2.push_back(const_cast<char *>(p.c_str()));
             args2.push_back(nullptr);
 
-
-
-            pid_t pid1=fork(); 
+            pid_t pid1=-1;
+            if(find(built_ins.begin(),built_ins.end(),args1[0])==built_ins.end()){
+             pid1=fork(); 
                 if(pid1==0){
                     close(pfds[0]);
                     dup2(pfds[1],STDOUT_FILENO);
                     close(pfds[1]);
                     execvp(args1[0],args1.data());
                 }
-                
-            pid_t pid2=fork();
+            }
+            else
+            {
+                close(pfds[0]);
+                dup2(pfds[1],STDOUT_FILENO);
+                close(pfds[1]);
+                builtin_cmd(args1,args1[0]);
+            }
+            pid_t pid2=-1;
+            if(find(built_ins.begin(),built_ins.end(),args2[0])==built_ins.end()){
+                 pid2=fork();
                 if(pid2==0){
                     close(pfds[1]);
                     dup2(pfds[0],STDIN_FILENO);
                     close(pfds[0]);
                     execvp(args2[0],args2.data());
                 }
+            }
+            else
+            {
+                close(pfds[1]);
+                dup2(pfds[0],STDIN_FILENO);
+                close(pfds[0]);
+                builtin_cmd(args2,args2[0]);
+            }
         close(pfds[0]);
         close(pfds[1]);
+        if(pid2>0){
         int status;
         waitpid(pid1, &status, 0);
+        }
+        if(pid1>0){
         int status0;
         waitpid(pid2, &status0,0);
         continue;
+        }
         }
         // Builtins
         if (cmd == "exit") {
@@ -389,6 +478,7 @@ int main()
         }
 
         if (cmd == "cd") {
+            
             if (parts.size() == 1 || parts[1] == "~") chdir(getenv("HOME"));
             else if (chdir(parts[1].c_str()) != 0) cout << "cd: " << parts[1] << ": No such file or directory" << endl;
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
