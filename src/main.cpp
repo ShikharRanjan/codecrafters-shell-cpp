@@ -369,63 +369,72 @@ int main()
         }
 
         //pipe
-        auto it=find(parts.begin(),parts.end(),"|");
-        if(it!=parts.end()){
-            vector<string> left(parts.begin(), (it));
-            vector<string> right(next(it) , parts.end());
+        // --- Replace the whole pipe-handling block with this ---
+auto it = find(parts.begin(), parts.end(), "|");
+if (it != parts.end()) {
+    vector<string> left(parts.begin(), it);
+    vector<string> right(next(it), parts.end());
 
-            int pfds[2];
-            if(pipe(pfds)==-1){
-                perror("pipe");
-                exit(1);
-            }
-            //pfds[0]->reading end->left
-            //pfds[1]->writing end->right
-            vector<char *> args1;
-            for (auto &p : left) args1.push_back(const_cast<char *>(p.c_str()));
-            args1.push_back(nullptr);
+    int pfds[2];
+    if (pipe(pfds) == -1) { perror("pipe"); exit(1); }
 
-            vector<char *> args2;
-            for (auto &p : right) args2.push_back(const_cast<char *>(p.c_str()));
-            args2.push_back(nullptr);
+    // build argv arrays (with terminating nullptr)
+    vector<char*> args1;
+    for (auto &p : left) args1.push_back(const_cast<char*>(p.c_str()));
+    args1.push_back(nullptr);
 
-            pid_t pid1=-1;
-            
-            pid1=fork(); 
-                if(pid1==0){
-                    close(pfds[0]);
-                    dup2(pfds[1],STDOUT_FILENO);
-                    close(pfds[1]);
-                    if (find(built_ins.begin(), built_ins.end(), args1[0]) != built_ins.end()) {
-                        builtin_cmd(args1, args1[0]);
-                        exit(0);
-                    }
-                    else
-                    execvp(args1[0],args1.data());
-                }
-            
-            
-            pid_t pid2=-1;
-            
-            pid2=fork();
-            if(pid2==0){
-                close(pfds[1]);
-                dup2(pfds[0],STDIN_FILENO);
-                close(pfds[0]);
-                if (find(built_ins.begin(), built_ins.end(), args2[0]) != built_ins.end()) {
-                    builtin_cmd(args2, args2[0]);
-                    exit(0);
-                } 
-                else execvp(args2[0],args2.data());
-            }
+    vector<char*> args2;
+    for (auto &p : right) args2.push_back(const_cast<char*>(p.c_str()));
+    args2.push_back(nullptr);
 
+    pid_t pid1 = fork();
+    if (pid1 == 0) {
+        // child 1: left -> write end
         close(pfds[0]);
+        if (dup2(pfds[1], STDOUT_FILENO) < 0) { perror("dup2"); exit(1); }
         close(pfds[1]);
-        int status1, status2;
-        waitpid(pid1, &status1, 0);
-        waitpid(pid2, &status2, 0);
-        continue;
+
+        string cmd1 = args1[0] ? string(args1[0]) : "";
+        if (!cmd1.empty() && find(built_ins.begin(), built_ins.end(), cmd1) != built_ins.end()) {
+            // call builtin with argv *without* the trailing nullptr
+            vector<char*> args_no_null(args1.begin(), args1.end() - 1);
+            builtin_cmd(args_no_null, args_no_null[0]);
+            exit(0);
         }
+
+        execvp(args1[0], args1.data());
+        perror(args1[0]); // if execvp fails
+        exit(1);
+    }
+
+    pid_t pid2 = fork();
+    if (pid2 == 0) {
+        // child 2: right -> read end
+        close(pfds[1]);
+        if (dup2(pfds[0], STDIN_FILENO) < 0) { perror("dup2"); exit(1); }
+        close(pfds[0]);
+
+        string cmd2 = args2[0] ? string(args2[0]) : "";
+        if (!cmd2.empty() && find(built_ins.begin(), built_ins.end(), cmd2) != built_ins.end()) {
+            vector<char*> args_no_null(args2.begin(), args2.end() - 1);
+            builtin_cmd(args_no_null, args_no_null[0]);
+            exit(0);
+        }
+
+        execvp(args2[0], args2.data());
+        perror(args2[0]);
+        exit(1);
+    }
+
+    // parent: close pipe fds and wait
+    close(pfds[0]);
+    close(pfds[1]);
+    int status1, status2;
+    waitpid(pid1, &status1, 0);
+    waitpid(pid2, &status2, 0);
+    continue;
+}
+
         // Builtins
         if (cmd == "exit") {
             if (parent_saved_stdout >= 0) { dup2(parent_saved_stdout, STDOUT_FILENO); close(parent_saved_stdout); }
