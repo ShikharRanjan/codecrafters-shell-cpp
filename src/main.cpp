@@ -19,7 +19,7 @@
 #include <string>
 
 using namespace std;
-
+vector<string >Lines;
 // --------------------------- Helpers for PATH search ---------------------------
 static vector<string> split_path(const string &s) {
     vector<string> dirs;
@@ -273,7 +273,7 @@ void builtin_cmd(vector<char *> p,char * c){
         }
 }
 // --------------------------- main loop ---------------------------
-vector<string >Lines;
+
 vector <const char *>built_ins={"echo","exit","type","cd","pwd","history"};
 int main()
 {
