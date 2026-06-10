@@ -1,6 +1,6 @@
-# 🐚 POSIX Shell — Built from Scratch in C++
+# Unix-Based Shell (C++)
 
-A fully functional POSIX-compliant shell implemented in **~600 lines of C++**, built as part of the [CodeCrafters "Build Your Own Shell"](https://app.codecrafters.io/courses/shell/overview) challenge.
+A fully functional Unix-based shell implemented in **~600 lines of C++**, built as part of the [CodeCrafters "Build Your Own Shell"](https://app.codecrafters.io/courses/shell/overview) challenge.
 
 > This is **not** a wrapper around an existing shell — every feature below was hand-implemented from the ground up.
 
@@ -124,7 +124,7 @@ cd .. && ./your_program.sh
 
 - **Process management** — Uses `fork()` + `execvp()` for external commands with proper `waitpid()` cleanup
 - **File descriptor hygiene** — Saves/restores stdout & stderr around builtin redirections; children close all inherited pipe fds
-- **No external dependencies** beyond POSIX APIs and GNU Readline
+- **No external dependencies** beyond Unix system calls and GNU Readline
 - **Single-file design** — Entire shell fits in one `main.cpp` for simplicity and readability
 
 ---
